@@ -17,11 +17,6 @@ async function refreshSessionViaFetch(): Promise<boolean> {
       "content-type": "application/json",
     };
 
-    // User requested "normal cookies".
-    // Browser 'fetch' with credentials: 'include' handles standard cookie transmission automatically.
-    // Explicitly setting 'cookie' header is blocked by browsers ("Refused to set unsafe header").
-    // We rely on credentials: 'include'.
-
     const res = await fetch(HTTP_URL, {
       method: "POST",
       headers,
@@ -37,9 +32,6 @@ async function refreshSessionViaFetch(): Promise<boolean> {
 
     if (!res.ok) return false;
 
-    // If your server returns JSON errors, you can inspect them:
-    // const json = await res.json();
-
     return true;
   } catch (e) {
     return false;
@@ -53,9 +45,11 @@ let retryCount = 0;
 const maxRetry = 3;
 
 export const errorLink = new ErrorLink(({ error, operation, forward }) => {
+  // Destructure `error` (ErrorLike) instead of `graphQLErrors`
   const operationName = operation.operationName || "Unknown Operation";
 
-  if (error?.graphQLErrors?.length) {
+  // 1. Check for GraphQL Errors
+  if (error && "graphQLErrors" in error && Array.isArray(error.graphQLErrors)) {
     for (const err of error.graphQLErrors) {
       const message = err.message;
       const code = err.extensions?.code;
@@ -123,9 +117,11 @@ export const errorLink = new ErrorLink(({ error, operation, forward }) => {
     }
   }
 
-  if (networkError) {
+  // 2. Check for Network Errors
+  if (error && "networkError" in error && error.networkError) {
+    const netErr = error.networkError; // Could be Error or ServerError
     console.error(
-      `[Network error]: ${String(networkError)} (Operation: ${operationName})`,
+      `[Network error]: ${String(netErr)} (Operation: ${operationName})`,
     );
     toast.error("Network error. Please check your connection.");
   }

@@ -1,5 +1,4 @@
-import { SignupForm } from "../components/signup-form"
-
+import { SignupForm } from "../components/signup-form";
 
 const SignupPage = () => {
   return (
@@ -8,9 +7,7 @@ const SignupPage = () => {
         <SignupForm />
       </div>
     </div>
-  )
-}
+  );
+};
 
-export {
-    SignupPage
-}
+export { SignupPage };

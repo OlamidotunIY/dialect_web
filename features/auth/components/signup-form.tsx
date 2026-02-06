@@ -16,21 +16,45 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/authStore";
+import { useUserStore } from "@/store/userStore";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import { RegisterUserDocument, User } from "@/gql/graphql";
+import { useMutation } from "@apollo/client/react";
+
+// ... existing imports
 
 export function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get("inviteToken");
 
   const { email, setEmail, signupStep, setSignupStep } = useAuthStore();
   const [inputEmail, setInputEmail] = useState(email);
+  const { setUser } = useUserStore();
 
   // Details state
   const [fullname, setFullname] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [register, { loading }] = useMutation(RegisterUserDocument, {
+    onCompleted: (data) => {
+      if (data.register?.user) {
+        setUser(data.register.user as User);
+      }
+      toast.success("Account created successfully! Please login.");
+      // Auto-login or redirect to login
+      router.push("/login"); // or setLoginStep('password') if redirected
+    },
+    onError: (error) => {
+      console.error("Registration failed", error);
+      toast.error(error.message || "Registration failed. Please try again.");
+    },
+  });
 
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,14 +66,14 @@ export function SignupForm({
 
   const handleDetailsSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Register with:", {
-      email,
-      fullname,
-      password,
-      confirmPassword,
-      inviteToken,
+    register({
+      variables: {
+        fullname,
+        email,
+        password,
+        confirmPassword,
+      },
     });
-    // Add registration logic here
   };
 
   return (

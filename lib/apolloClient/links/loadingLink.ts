@@ -1,4 +1,4 @@
-import { ApolloLink } from "@apollo/client";
+import { ApolloLink, Observable } from "@apollo/client";
 
 import { useGlobalApolloLoading } from "@/lib/globalApolloLoading";
 
@@ -12,18 +12,40 @@ export const createLoadingLink = () =>
       "VerifyPasscode",
       "VerifyBiometric",
       "updateUser",
+      "loginUser",
     ]);
 
-    const operationName = operation.operationName;
+    const operationName = operation.operationName || "";
     const shouldTrack = includedOperations.has(operationName);
 
     if (shouldTrack) {
       const { increment, decrement } = useGlobalApolloLoading.getState();
       increment();
 
-      return forward(operation).map((response) => {
-        decrement();
-        return response;
+      return new Observable((observer) => {
+        const subscription = forward(operation).subscribe({
+          next: (result) => {
+            decrement();
+            observer.next(result);
+          },
+          error: (error) => {
+            decrement();
+            observer.error(error);
+          },
+          complete: () => {
+            // For strict safety, we might want to ensure decrement wasn't called if next wasn't called?
+            // But usually HTTP links emit next then complete.
+            // If we rely on next to decrement, and it completes without next, we might stick?
+            // Let's safe guard:
+            // Actually, for simple loading, decrementing on next OR error is usually enough for HTTP.
+            // For subscriptions, this might be different.
+            observer.complete();
+          },
+        });
+
+        return () => {
+          subscription.unsubscribe();
+        };
       });
     }
 

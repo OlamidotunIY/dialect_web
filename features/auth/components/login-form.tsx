@@ -14,14 +14,44 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/authStore";
+import { useUserStore } from "@/store/userStore";
 import { useState } from "react";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import {
+  LoginUserDocument,
+  LoginUserMutation,
+  LoginUserMutationVariables,
+  User,
+} from "@/gql/graphql";
+import { useMutation } from "@apollo/client/react";
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const router = useRouter();
   const { email, setEmail, loginStep, setLoginStep } = useAuthStore();
   const [inputEmail, setInputEmail] = useState(email);
+  const [password, setPassword] = useState("Test@1234");
+  const { setUser } = useUserStore();
+
+  const [login, { loading }] = useMutation<
+    LoginUserMutation,
+    LoginUserMutationVariables
+  >(LoginUserDocument, {
+    onCompleted: (data) => {
+      if (data.login?.user) {
+        setUser(data.login.user as User);
+        toast.success(`Welcome back, ${data.login.user.fullname || "User"}!`);
+      }
+      router.push("/dashboard");
+    },
+    onError: (error) => {
+      console.error("Login failed", error);
+      toast.error(error.message || "Login failed. Please try again.");
+    },
+  });
 
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,8 +63,12 @@ export function LoginForm({
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Login with:", { email, password: "..." });
-    // Add login logic here
+    login({
+      variables: {
+        email,
+        password,
+      },
+    });
   };
 
   return (
@@ -120,7 +154,14 @@ export function LoginForm({
               </div>
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input id="password" type="password" required autoFocus />
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  autoFocus
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
                 <a
                   href="#"
                   className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
@@ -129,7 +170,9 @@ export function LoginForm({
                 </a>
               </Field>
               <Field>
-                <Button type="submit">Login</Button>
+                <Button type="submit" disabled={loading}>
+                  Login
+                </Button>
               </Field>
             </>
           )}

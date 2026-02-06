@@ -11,7 +11,7 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  email: "",
+  email: "test@gmail.com",
   loginStep: "email",
   signupStep: "email",
   setEmail: (email) => set({ email }),
